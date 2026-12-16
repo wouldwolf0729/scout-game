@@ -311,7 +311,8 @@ function diffLabel(d){return (DIFFS[d]||DIFFS.medium).label;}
 
 var C={screen:"home",view:null,isHost:false,solo:false,code:"",peer:null,conn:null,error:"",
 confirm:null,busy:false,form:{name:"",joinCode:"",soloTotal:4,soloDiff:"medium"},
-mode:"show",selA:-1,selB:-1,scoutEnd:"L",scoutFlip:false,insertPos:-1,lastTurnKey:""};
+mode:"show",selA:-1,selB:-1,scoutEnd:"L",scoutFlip:false,insertPos:-1,lastTurnKey:"",
+flipPreview:false,flipRound:0};
 var H=null,conns={};
 
 function esc(s){return String(s==null?"":s).replace(/[&<>\"']/g,function(c){
@@ -393,7 +394,7 @@ function dealCount(n){return n===3?12:n===5?9:11;}
 /* ---------- host state ---------- */
 function newSeat(name,bot,connId){return{uid:uid(),name:name,bot:!!bot,connId:connId||null,
 connected:true,ready:false,hand:[],collected:0,tokens:0,score:0,scoutShowUsed:false,
-decided:false,roundBreak:null};}
+decided:false,flipChoice:null,roundBreak:null};}
 function hostInit(code,solo,name){
 stopHostTimers();
 H={code:code,solo:!!solo,phase:"lobby",settings:{total:4,botFill:true,diff:"medium"},
@@ -439,7 +440,7 @@ if(n===2&&r===2&&H.reserve){deck=H.reserve;H.reserve=null;}
 else{deck=buildDeck(n);
 if(n===2)H.reserve=deck.splice(dealCount(2)*2);}
 H.seats.forEach(function(s){s.hand=[];s.collected=0;s.scoutShowUsed=false;s.decided=false;
-s.roundBreak=null;s.tokens=(n===2?3:0);});
+s.roundBreak=null;s.flipChoice=null;s.tokens=(n===2?3:0);});
 for(var k=0;k<dealCount(n);k++)H.seats.forEach(function(s){s.hand.push(deck.pop());});
 H.turn=(H.startIdx+r-1)%n;
 logEvent("第 "+r+" / "+H.totalRounds+" 輪開始，"+H.seats[H.turn].name+" 先手。先看手牌，可整手翻轉一次。");
@@ -555,11 +556,13 @@ if(!checkStuck2p()){broadcast();scheduleBots();}}
 function flippedCopy(hand){return hand.slice().reverse().map(function(c){
 return{a:c.a,b:c.b,top:c.top?0:1};});}
 function botFlip(s){
-var diff=H.settings.diff;
-if(diff==="easy"){if(Math.random()<0.5)flipHand(s);return;}
+var diff=H.settings.diff,flipped=false;
+if(diff==="easy"){if(Math.random()<0.5){flipHand(s);flipped=true;}}
+else{
 var cur=handPotential(s.hand),fl=handPotential(flippedCopy(s.hand));
 if(diff==="medium")fl+=(Math.random()-0.5)*6;
-if(fl>cur)flipHand(s);}
+if(fl>cur){flipHand(s);flipped=true;}}
+s.flipChoice=flipped;}
 function showScore(hand,sh,currentLen,diff){
 var rest=hand.slice();rest.splice(sh.i,sh.j-sh.i+1);
 var sc=sh.info.len*9+(sh.info.type==="set"?4:0)+sh.info.min*0.8+currentLen*6;
@@ -649,7 +652,10 @@ H.settings.total=total;H.settings.botFill=!!msg.botFill;
 if(DIFFS[msg.diff])H.settings.diff=msg.diff;
 resetReady();broadcast();return;}
 if(a==="flip"&&H.phase==="flip"&&!s.decided){
-if(msg.flip)flipHand(s);
+/* confirm locks exactly the previewed appearance: unflipped stays as dealt,
+   flipped reverses order and uses the other-end numbers, once only */
+s.flipChoice=!!msg.flip;
+if(s.flipChoice)flipHand(s);
 s.decided=true;
 logEvent(s.name+" 已確認手牌方向。");
 if(H.seats.every(function(x){return x.decided;}))beginPlay();
@@ -693,7 +699,7 @@ settings:H.settings,countdown:H.countdown,round:H.round,totalRounds:H.totalRound
 turn:H.turn,mustShow:H.mustShow,event:H.event,eventKind:H.eventKind,log:H.log.slice(0,14),
 current:H.current?{cards:H.current.cards,owner:H.current.owner}:null,
 need:H.need.slice(),shown:H.shown,lastRound:H.lastRound,winners:H.winners,
-myHand:me.hand,myDecided:me.decided,
+myHand:me.hand,myDecided:me.decided,myFlipChoice:me.flipChoice,
 seats:H.seats.map(function(s,i){return{name:s.name,bot:s.bot,connected:s.connected,
 ready:s.ready,handCount:s.hand.length,collected:s.collected,tokens:s.tokens,
 score:s.score,scoutShowUsed:s.scoutShowUsed,decided:s.decided,roundBreak:s.roundBreak};})};}
@@ -847,7 +853,7 @@ render();}
 function rulesHTML(){
 return '<details class="rules card"><summary>遊戲規則（2–5 人）</summary><ul>'+
 '<li><b>牌組</b>：45 張牌，1–10 任兩數組合各一張，每張上下兩個數字（大數字是目前數值，小數字是另一端）。3 人移除含 10 的 9 張、每人 12 張；4 人移除 9/10 那張、每人 11 張；5 人全用、每人 9 張；2 人移除 9/10 那張、每人 11 張，剩 22 張第二輪用。</li>'+
-'<li><b>手牌順序定型</b>：不能理牌、調換或單張翻轉。每輪開始看完手牌，可<b>整手翻轉一次</b>（改用另一端數字），之後固定。</li>'+
+'<li><b>手牌順序定型</b>：不能理牌、調換或單張翻轉。每輪開始看完手牌，可<b>整手翻轉一次</b>（改用另一端數字），之後固定。沒翻按確認就以沒翻模樣為主，有翻按確認就以有翻模樣為主，確認後牌面直接顯現該模樣。</li>'+
 '<li><b>每人 1 個「搜查並展演」板塊</b>（2 人不用），每輪只能用一次。</li>'+
 '<li><b>回合三選一</b>：<b>A 展演</b>打出手牌中相連的一段（單張任意；多張須同號或連號，升降皆可）。場上有牌組時須更強：先比張數（多者強），同張數同號勝連號，同類型比最小數字（大者勝）。成功時收下原牌組（每張 +1 分），你的牌組成為場上牌組。<b>B 搜查</b>從場上牌組任一端拿 1 張，可翻轉後插入手牌任意位置；牌組持有人得 1 枚搜查板塊（+1 分）。<b>C 搜查並展演</b>每輪一次，先搜查再立刻展演（須強於搜查後剩下的牌組；拿光則任意）。</li>'+
 '<li><b>一輪結束</b>：有人展演後手牌出完；或展演後其餘所有人依序都只搜查、無人展演。</li>'+
@@ -883,7 +889,8 @@ render();}
 function uiScoutEnd(e){C.scoutEnd=e;if(C.view)C.insertPos=suggestInsert(C.view);render();}
 function uiScoutFlip(){C.scoutFlip=!C.scoutFlip;if(C.view)C.insertPos=suggestInsert(C.view);render();}
 function uiInsert(pos){C.insertPos=pos;render();}
-function uiFlipPreview(f){C.flipPreview=f;render();}
+function uiFlipPreview(f){C.flipPreview=!!f;render();}
+function uiConfirmFlip(){sendAction({a:"flip",flip:!!C.flipPreview});}
 function uiDoShow(){if(C.selA<0)return;sendAction({a:"show",i:C.selA,j:C.selB});}
 function uiDoScout(plus){
 sendAction({a:"scout",end:C.scoutEnd,flip:C.scoutFlip,
@@ -944,8 +951,8 @@ if(v.phase==="lobby"){
 if(v.countdown!=null)return "全員準備完成，"+v.countdown+" 秒後開始……";
 return "房主設定人數與機器人後，請全員按「準備」；座位補滿且全員準備後 3 秒倒數開始。";}
 if(v.phase==="flip"){
-if(v.myDecided)return "已確認方向，等待其他玩家確認手牌……";
-return "看好你的手牌順序（之後不能理牌）。可整手翻轉改用另一端數字，確認後開始。";}
+if(v.myDecided)return "已確認以"+(v.myFlipChoice?"已翻":"未翻")+"模樣為主，等待其他玩家確認手牌……";
+return "看好你的手牌順序（之後不能理牌）。沒翻按確認就以沒翻模樣為主；整手翻轉後按確認就以已翻模樣為主。";}
 if(v.phase==="play"){
 if(isMyTurn(v)){
 if(v.mustShow)return "搜查完成，現在必須立刻展演一組比場上更強的牌。";
@@ -976,11 +983,12 @@ h+='<button class="btn danger" onclick="uiConfirm(\'leave\')">離開</button>';
 return h;}
 if(v.phase==="flip"){
 if(!v.myDecided){
-h+=pillBtn("保持方向","用現在的大數字","持","uiFlipPreview(false)",{on:!C.flipPreview});
-h+=pillBtn("整手翻轉","改用另一端數字，順序也反過來","翻","uiFlipPreview(true)",{on:!!C.flipPreview});
-h+='<button type="button" class="pill-btn confirm" onclick="sendAction({a:\'flip\',flip:!!C.flipPreview})">確認方向，開始</button>';
+h+=pillBtn("未翻（保持原樣）",!C.flipPreview?"目前未翻：順序與大數字維持發牌模樣":"順序與大數字維持發牌模樣","未","uiFlipPreview(false)",{on:!C.flipPreview});
+h+=pillBtn("已翻（整手翻轉）",C.flipPreview?"目前已翻：順序反轉，改用另一端大數字":"順序反轉，改用另一端大數字","翻","uiFlipPreview(true)",{on:!!C.flipPreview});
+h+='<button type="button" class="pill-btn confirm" onclick="uiConfirmFlip()">'+
+(C.flipPreview?"以已翻模樣確認，開始":"以未翻模樣確認，開始")+'</button>';
 }else{
-h+='<div class="rail-note">已確認方向，等待其他玩家確認手牌……</div>';}
+h+='<div class="rail-note">已確認：以'+(v.myFlipChoice?"已翻":"未翻")+'模樣為主，等待其他玩家確認手牌……</div>';}
 return h+railSmall(v);}
 if(v.phase==="play"){
 var n=v.seats.length,myTurn=isMyTurn(v);
@@ -1096,7 +1104,7 @@ esc(s.name.slice(0,1))+'</div><div class="grow"><div class="nm">'+esc(s.name)+ba
 (meta?'<div class="meta">'+meta+'</div>':"")+'</div><div>'+conn+'</div></div>';}
 function currentHTML(v){
 if(v.phase==="flip"){
-return '<div class="empty-stage">先看好手牌順序<br>可整手翻轉一次，確認後開始表演</div>'+ticketPileHTML(v);}
+return '<div class="empty-stage">先看好手牌順序<br>未翻或已翻，確認後就以該模樣為主</div>'+ticketPileHTML(v);}
 if(!v.current){
 return '<div class="empty-stage">場上目前沒有牌組<br>下一位可表演任意合法牌組</div>'+ticketPileHTML(v);}
 var info=segInfo(v.current.cards.map(cardVal));
@@ -1125,9 +1133,11 @@ starHTML("收下 "+me.collected,"plus",true)+
 starHTML((v.seats.length===2?"板塊剩 ":"板塊 ")+me.tokens,"gold",true)+
 '<span class="muted small">票券 '+(me.collected+me.tokens)+' | 總分 '+me.score+'</span></div>';
 if(v.phase==="flip"){
-var shown=C.flipPreview?flippedCopy(v.myHand):v.myHand;
+var shown=v.myDecided?v.myHand:(C.flipPreview?flippedCopy(v.myHand):v.myHand);
 h+='<p class="hintline">大數字是目前數值，黑牌上的數字是另一端。'+
-(C.flipPreview?"目前預覽整手翻轉後的樣子（順序也反過來）。":"目前是發牌方向。")+'</p>';
+(v.myDecided?("已確認以"+(v.myFlipChoice?"已翻":"未翻")+"模樣為主，下面就是確認後的手牌模樣，不會再變。"):
+C.flipPreview?"目前已翻：順序反轉、改用另一端大數字；按確認後就以這個已翻模樣為主。":
+"目前未翻：順序與大數字維持發牌模樣；按確認後就以這個未翻模樣為主。")+'</p>';
 h+='<div class="hand-row">'+shown.map(function(c){return cardHTML(c,"");}).join("")+'</div>';
 return h;}
 if(v.phase!=="play"){
@@ -1230,8 +1240,9 @@ var v=C.view;
 if(!v)return '<div class="notice">連線中……</div>';
 var key=turnKeyOf(v);
 if(key!==C.lastTurnKey){C.lastTurnKey=key;C.selA=-1;C.selB=-1;C.selDone=false;
-C.mode="show";C.scoutEnd="L";C.scoutFlip=false;C.insertPos=-1;
-if(v.phase==="flip")C.flipPreview=false;}
+C.mode="show";C.scoutEnd="L";C.scoutFlip=false;C.insertPos=-1;}
+if(v.phase==="flip"&&C.flipRound!==v.round){C.flipRound=v.round;C.flipPreview=false;}
+if(v.phase==="flip"&&v.myDecided)C.flipPreview=false;
 if(v.mustShow)C.mode="show";
 var roomInfo=(v.solo?'快速單人測試':'房間碼 <span class="roomcode">'+esc(v.code)+'</span>')+
 '・'+v.seats.length+' 人・機器人難度：'+diffLabel(v.settings.diff);
