@@ -492,6 +492,41 @@ overflow-wrap:break-word;line-height:1.45}
 .score-side{grid-area:side;padding-top:2px;min-width:0}
 .score-side .info-btn{flex-wrap:wrap;min-width:0}
 }
+/* ===== hand: always ONE row, fan-overlap like holding cards (phone + desktop) =====
+   Cards overlap so all 9-12 fit the screen width with no sideways scroll and no
+   wrapping into several rows. Each card exposes a left strip holding the big
+   number and the other-end number; the last card shows in full. */
+.hand-row{flex-wrap:nowrap;container-type:inline-size;width:100%;gap:0;
+padding:16px 0 4px;justify-content:center}
+.hand-row>*{--cw:min(96px,calc(190cqw/var(--n,9)))}
+.hand-row>.scard{width:var(--cw);height:auto;aspect-ratio:96/150;margin-left:
+min(8px,calc((100cqw - var(--n,9)*var(--cw))/(var(--n,9) - 1)))}
+.hand-row>.scard:first-child{margin-left:0}
+.hand-row>.scard.small{--cw:min(72px,calc(190cqw/var(--n,9)))}
+.hand-row .scard .bignum{font-size:min(3.1rem,calc(68cqw/var(--n,9)));left:6%;top:1%}
+.hand-row .scard .othernum{top:34%;left:5%;font-size:min(1.28rem,calc(44cqw/var(--n,9)));
+min-width:0;padding:2px 7px 3px 5px}
+.hand-row .scard .icon{top:57%;left:7%;width:34%;height:auto}
+.hand-row .scard .smallnum{font-size:min(1.3rem,calc(40cqw/var(--n,9)));right:7%;bottom:2%}
+.hand-row>button.scard.sel{transform:translateY(-12px)}
+.hand-row>button.scard.sel:hover{transform:translateY(-12px)}
+/* scout insert mode: cards stay one overlapped row; each insert point is a
+   round ＋ badge centred on the boundary between two cards, at the bottom so
+   it never covers the numbers. */
+.hand-row.insert-row{justify-content:flex-start;padding-left:15px;padding-right:15px}
+.hand-row.insert-row>.scard{margin-left:-14px}
+.hand-row.insert-row>.gapbtn{position:relative;z-index:7;align-self:flex-end;flex:0 0 auto;
+width:28px;height:42px;margin:0 0 3px;border-radius:999px;font-size:1.05rem;
+margin-left:calc(min(calc(var(--cw) + 8px),calc((100cqw - var(--cw))/(var(--n,9) - 1))) - 14px - var(--cw));
+box-shadow:0 3px 9px rgba(60,30,0,.4)}
+.hand-row.insert-row>.gapbtn.first,.hand-row.insert-row>.gapbtn.last{margin-left:-14px}
+@media(max-width:820px){.hand-dock{padding:10px 8px 12px}}
+@media(max-height:540px) and (min-width:640px){
+.hand-row{padding-top:13px}
+.hand-row>*{--cw:min(60px,calc(190cqw/var(--n,9)))}
+.hand-row>.scard.small{--cw:min(54px,calc(190cqw/var(--n,9)))}
+.hand-row.insert-row>.gapbtn{height:34px}
+}
 </style>
 </head>
 <body>
@@ -1609,10 +1644,10 @@ h+='<p class="hintline">大數字是目前數值，黑牌上的數字是另一�
 (v.myDecided?("已確認以"+(v.myFlipChoice?"已翻":"未翻")+"模樣為主，下面就是確認後的手牌模樣，不會再變。"):
 C.flipPreview?"目前已翻：順序反轉、改用另一端大數字；按確認後就以這個已翻模樣為主。":
 "目前未翻：順序與大數字維持發牌模樣；按確認後就以這個未翻模樣為主。")+'</p>';
-h+='<div class="hand-row">'+shown.map(function(c){return cardHTML(c,"");}).join("")+'</div>';
+h+='<div class="hand-row" style="--n:'+Math.max(2,shown.length)+'">'+shown.map(function(c){return cardHTML(c,"");}).join("")+'</div>';
 return h;}
 if(v.phase!=="play"){
-h+='<div class="hand-row">'+v.myHand.map(function(c){return cardHTML(c,"small");}).join("")+'</div>';
+h+='<div class="hand-row" style="--n:'+Math.max(2,v.myHand.length)+'">'+v.myHand.map(function(c){return cardHTML(c,"small");}).join("")+'</div>';
 return h;}
 var myTurn=isMyTurn(v);
 if(myTurn&&C.mode!=="show"&&!v.mustShow&&v.current){
@@ -1626,10 +1661,11 @@ cardVal(v.current.cards[v.current.cards.length-1])+'</button> '+
 (C.scoutFlip?"已翻轉（點此取消）":"翻轉這張")+'</button></p>';
 h+='<div class="row" style="margin-top:6px;justify-content:center"><span class="small" style="color:var(--dock-muted);font-weight:700">將拿到的牌：</span>'+
 cardHTML(sim.card,"small")+
-'<span class="small" style="color:var(--dock-muted);font-weight:700">點手牌之間的「＋」選插入位置（已先幫你選建議位置），再按右側確認。</span></div>';
-h+='<div class="hand-row">';
+'<span class="small" style="color:var(--dock-muted);font-weight:700">點手牌下方之間的「＋」選插入位置（已先幫你選建議位置），再按右側確認。</span></div>';
+h+='<div class="hand-row insert-row" style="--n:'+Math.max(2,v.myHand.length)+'">';
 for(var pos=0;pos<=v.myHand.length;pos++){
 h+='<button type="button" class="gapbtn'+(C.insertPos===pos?" on":"")+
+(pos===0?" first":pos===v.myHand.length?" last":"")+
 '" onclick="uiInsert('+pos+')" aria-label="插入位置 '+(pos+1)+'">＋</button>';
 if(pos<v.myHand.length)h+=cardHTML(v.myHand[pos],"dim");}
 h+='</div>';
@@ -1643,7 +1679,7 @@ h+='<p class="hintline">挖角後'+(v.seats.length===2?"付 1 枚搜查板塊到
 return h;}
 h+='<p class="hintline">手牌順序固定，不能理牌。'+
 (myTurn?"點一張再點另一張，選相連的一段表演（單張點一下即可），再按右側確認。":"等待其他玩家行動。")+'</p>';
-h+='<div class="hand-row">'+v.myHand.map(function(c,i){
+h+='<div class="hand-row" style="--n:'+Math.max(2,v.myHand.length)+'">'+v.myHand.map(function(c,i){
 var sel=C.selA>=0&&i>=C.selA&&i<=C.selB;
 if(myTurn)return cardHTML(c,"pickable"+(sel?" sel":""),"uiPickCard("+i+")");
 return cardHTML(c,"");}).join("")+'</div>';
