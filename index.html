@@ -570,7 +570,7 @@ confirm:null,busy:false,form:{name:"",joinCode:"",soloTotal:4,soloDiff:"medium",
 myName:"",copyMsg:"",copyTimer:null,cardInfo:null,reconnecting:false,reconnectTimer:null,
 reconnectAttempts:0,hostLostAt:0,successorRank:99,snapshot:null,leaving:false,connToken:0,
 prevPhase:"",prevRound:0,takeoverTimer:null,notice:"",
-mode:"show",selA:-1,selB:-1,scoutEnd:"L",scoutFlip:false,insertPos:-1,lastTurnKey:"",
+joinError:"",joining:false,mode:"show",selA:-1,selB:-1,scoutEnd:"L",scoutFlip:false,insertPos:-1,lastTurnKey:"",
 flipPreview:false,flipRound:0,note:"",chat:[],chatDraft:""};
 var H=null,conns={};
 
@@ -1095,21 +1095,24 @@ try{if(C.conn)C.conn.close();}catch(e){}
 try{if(C.peer)C.peer.destroy();}catch(e){}
 C.peer=null;C.conn=null;}
 function goHome(msg){C.note="";C.chat=[];C.chatDraft="";C.leaving=true;stopReconnect();stopHostTimers();cleanupPeer();H=null;
-C.view=null;C.snapshot=null;C.screen="home";C.isHost=false;C.solo=false;C.busy=false;
+C.view=null;C.snapshot=null;C.screen="home";C.isHost=false;C.solo=false;C.busy=false;C.joining=false;
 C.confirm=null;clearLocalMarks();if(msg)C.error=msg;render();}
 function createRoom(){
 var name=clampName(C.form.name);
 if(!name){C.error="請先輸入你的名字。";render();return;}
 if(typeof Peer==="undefined"){C.error="連線元件載入失敗，請檢查網路後重新整理。";render();return;}
 cleanupPeer();stopReconnect();C.leaving=false;C.myName=name;
-C.busy=true;C.error="";render();
+C.busy=true;C.error="";C.joinError="";C.joining=false;render();
 tryOpenHostPeer(name,makeCode(),0);}
 function tryOpenHostPeer(name,code,attempt){
 var peer=new Peer(PEER_PREFIX+code.toLowerCase());C.peer=peer;
 peer.on("open",function(){
 if(C.peer!==peer)return;
 C.busy=false;C.isHost=true;C.solo=false;C.code=code;C.screen="room";
-hostInit(code,false,name);broadcast();});
+hostInit(code,false,name);
+if(DIFFS[C.form.soloDiff])H.settings.diff=C.form.soloDiff;
+if(SPEEDS[C.form.soloSpeed])H.settings.speed=C.form.soloSpeed;
+broadcast();});
 peer.on("connection",function(conn){if(C.peer===peer&&H)hostOnConnection(conn);});
 peer.on("disconnected",function(){if(C.peer===peer)try{peer.reconnect();}catch(e){}});
 peer.on("error",function(err){
@@ -1205,13 +1208,18 @@ s.connected=false;
 logEvent(s.name+" 斷線，由機器人託管；用同名重新加入可接回座位。");
 scheduleBots();}
 broadcast();},8000);}
+function joinFail(code){
+C.busy=false;C.joining=false;C.error="";
+C.joinError="找不到房間 "+code+"，請確認房間碼是否正確，或請朋友重新開房。";
+cleanupPeer();render();}
 function joinRoom(){
 var name=clampName(C.form.name);
 var code=String(C.form.joinCode||"").trim().toUpperCase();
-if(!name){C.error="請先輸入你的名字。";render();return;}
-if(code.length<4){C.error="請輸入房間碼。";render();return;}
-if(typeof Peer==="undefined"){C.error="連線元件載入失敗，請檢查網路後重新整理。";render();return;}
-C.busy=true;C.error="";C.leaving=false;C.myName=name;C.chat=[];C.chatDraft="";render();
+C.error="";
+if(!name){C.joinError="請先輸入你的名字。";render();return;}
+if(code.length<4){C.joinError="請輸入房間碼。";render();return;}
+if(typeof Peer==="undefined"){C.joinError="連線元件載入失敗，請檢查網路後重新整理。";render();return;}
+C.busy=true;C.joining=true;C.joinError="";C.leaving=false;C.myName=name;C.chat=[];C.chatDraft="";render();
 connectToHost(code,name,false);}
 function connectToHost(code,name,isReconnect){
 stopReconnectTimersOnly();
@@ -1222,8 +1230,7 @@ var joined=false;
 var timer=setTimeout(function(){
 if(C.connToken!==token||joined)return;
 if(isReconnect)reconnectFailed();
-else{C.busy=false;C.error="連不到房間 "+code+"，請確認房間碼正確、房主頁面還開著。";
-cleanupPeer();render();}},isReconnect?7000:12000);
+else joinFail(code);},isReconnect?7000:12000);
 peer.on("open",function(){
 if(C.peer!==peer||C.connToken!==token)return;
 var conn=peer.connect(PEER_PREFIX+code.toLowerCase(),{reliable:true});
@@ -1232,7 +1239,7 @@ conn.on("open",function(){if(C.conn===conn)conn.send({t:"join",name:name,
 hand:C.view&&C.view.myHand?C.view.myHand:null});});
 conn.on("data",function(d){
 if(!d||C.conn!==conn)return;
-if(d.t==="joined"){joined=true;clearTimeout(timer);C.busy=false;C.isHost=false;C.solo=false;
+if(d.t==="joined"){joined=true;clearTimeout(timer);C.busy=false;C.joining=false;C.joinError="";C.isHost=false;C.solo=false;
 C.code=code;C.screen="room";C.reconnecting=false;C.notice="";C.reconnectAttempts=0;render();}
 else if(d.t==="view"){C.view=d.view;if(d.snap)C.snapshot=d.snap;C.code=code;render();}
 else if(d.t==="chat"){appendChat(d.msg,d.msg&&d.msg.name===C.myName);render();}
@@ -1240,7 +1247,7 @@ else if(d.t==="chatHistory"){(d.msgs||[]).forEach(function(m){appendChat(m,m.nam
 else if(d.t==="pong"){}
 else if(d.t==="reject"){clearTimeout(timer);
 if(isReconnect&&C.screen==="room")reconnectFailed();
-else{C.busy=false;C.error=d.msg;cleanupPeer();render();}}
+else{C.busy=false;C.joining=false;C.error="";C.joinError=d.msg;cleanupPeer();render();}}
 else if(d.t==="error"){C.error=d.msg;render();}});
 conn.on("close",function(){
 if(C.conn===conn&&C.screen==="room"&&!C.leaving&&!C.solo)startReconnect();});
@@ -1248,16 +1255,13 @@ conn.on("error",function(){
 if(C.conn!==conn||joined)return;
 clearTimeout(timer);
 if(isReconnect)reconnectFailed();
-else if(C.screen!=="room"){C.busy=false;
-C.error="連不到房間 "+code+"，請確認房間碼正確、房主頁面還開著。";
-cleanupPeer();render();}});});
+else if(C.screen!=="room")joinFail(code);});});
 peer.on("disconnected",function(){if(C.peer===peer)try{peer.reconnect();}catch(e){}});
 peer.on("error",function(){
 if(C.peer!==peer||joined)return;
 clearTimeout(timer);
 if(isReconnect)reconnectFailed();
-else if(C.screen!=="room"){C.busy=false;
-C.error="連線失敗，請檢查網路後再試一次。";cleanupPeer();render();}});}
+else if(C.screen!=="room")joinFail(code);});}
 function stopReconnectTimersOnly(){
 if(C.reconnectTimer)clearTimeout(C.reconnectTimer);C.reconnectTimer=null;
 if(C.takeoverTimer)clearTimeout(C.takeoverTimer);C.takeoverTimer=null;}
@@ -1340,7 +1344,7 @@ C.reconnectTimer=setTimeout(attemptReconnect,3500);}});}
 function startSolo(){
 var name=clampName(C.form.name)||"你";
 cleanupPeer();stopReconnect();C.leaving=false;C.myName=name;
-C.error="";C.isHost=true;C.solo=true;C.code="SOLO";C.screen="room";
+C.error="";C.joinError="";C.joining=false;C.isHost=true;C.solo=true;C.code="SOLO";C.screen="room";
 hostInit("SOLO",true,name);
 H.settings.total=C.form.soloTotal;H.settings.botFill=true;H.settings.diff=C.form.soloDiff;
 H.settings.speed=C.form.soloSpeed;
@@ -1512,7 +1516,7 @@ html+='<div class="card"><label class="fld" for="nm">你的名字</label>'+
 '" oninput="C.form.name=this.value"></div>';
 html+='<div class="home-grid"><div class="card"><h2>開房間 / 快速單人</h2>'+
 '<p class="muted small" style="margin:0;line-height:1.65">建立房間後把房間碼給朋友加入；'+
-'人數、機器人補位與難度在準備室設定。或直接快速單人測試，機器人補滿。</p>'+
+'人數與機器人補位在準備室設定；下面選的機器人難度與速度會帶入準備室，也用於快速單人。或直接快速單人測試，機器人補滿。</p>'+
 '<button class="btn primary home-btn" '+(C.busy?"disabled":"")+' onclick="createRoom()">建立房間</button>'+
 '<label class="fld">快速單人：總人數</label>'+
 segHTML([{v:2,label:"2 人"},{v:3,label:"3 人"},{v:4,label:"4 人"},{v:5,label:"5 人"}],f.soloTotal,"uiSoloTotal")+
@@ -1526,7 +1530,9 @@ html+='<div class="card"><h2>加入房間</h2>'+
 '<label class="fld" for="jc">房間碼</label>'+
 '<input type="text" id="jc" class="code-input" maxlength="6" placeholder="ABCDE" value="'+esc(f.joinCode)+
 '" oninput="C.form.joinCode=this.value.toUpperCase()">'+
-'<button class="btn gold home-btn" '+(C.busy?"disabled":"")+' onclick="joinRoom()">加入房間</button>'+
+'<button class="btn gold home-btn" '+(C.busy?"disabled":"")+' onclick="joinRoom()">'+(C.joining?"連線中…":"加入房間")+'</button>'+
+(C.joining?'<div class="notice" role="status">連線中…</div>':"")+
+(C.joinError?'<div class="err" role="alert">'+esc(C.joinError)+'</div>':"")+
 '<p class="note">切到背景不會斷線；房主斷線會由下一位真人接手，遊戲繼續。</p></div></div>';
 html+=rulesHTML();
 return html;}
