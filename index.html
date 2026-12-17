@@ -461,6 +461,37 @@ background:var(--panel2);color:var(--ink);font:inherit;font-size:1rem;line-heigh
 .round-badge b{font-size:1.4rem}
 .banner{padding:16px 20px}.banner h1{font-size:2rem}
 }
+/* phone: player name/meta always horizontal, full row width (never squeezed vertical) */
+@media(max-width:820px){
+.score-rail{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;align-items:start}
+.score-row{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:3px;
+grid-template-areas:"avatar line" "name name" "meta meta" "side side";min-width:0}
+.score-avatar{grid-area:avatar}
+.score-main{display:contents}
+.score-line{grid-area:line;min-width:0}
+.score-name{grid-area:name;width:auto;max-width:100%;white-space:normal;word-break:normal;
+overflow-wrap:break-word;line-height:1.45;font-size:.8rem}
+.score-status{display:block}
+.score-meta{grid-area:meta;width:auto;max-width:100%;white-space:normal;word-break:normal;
+overflow-wrap:break-word;line-height:1.45;font-size:.68rem}
+.score-side{grid-area:side;padding-top:2px;min-width:0}
+.score-side .info-btn{flex-wrap:wrap;min-width:0}
+}
+@media(max-height:540px) and (min-width:640px){
+.score-rail{display:flex;flex-direction:column;flex-wrap:nowrap}
+.score-row{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:6px;row-gap:3px;
+grid-template-areas:"avatar line" "name name" "meta meta" "side side";min-width:0}
+.score-avatar{grid-area:avatar}
+.score-main{display:contents}
+.score-line{grid-area:line;min-width:0}
+.score-name{grid-area:name;width:auto;max-width:100%;white-space:normal;word-break:normal;
+overflow-wrap:break-word;line-height:1.45}
+.score-meta{grid-area:meta;width:auto;max-width:100%;white-space:normal;word-break:normal;
+overflow-wrap:break-word;line-height:1.45}
+.score-status{display:inline}
+.score-side{grid-area:side;padding-top:2px;min-width:0}
+.score-side .info-btn{flex-wrap:wrap;min-width:0}
+}
 </style>
 </head>
 <body>
@@ -1505,8 +1536,9 @@ esc(s.name.slice(0,1))+'</div>'+
 '<span class="score-pill" title="本輪票券（收下＋板塊）｜總分"><span class="ticket-ico">S</span>'+
 tickets+'<span class="sep">|</span><span class="total">'+s.score+'</span></span>'+crown+'</div>'+
 '<div class="score-name">'+esc(s.name)+(i===v.me?"（你）":"")+
-(v.phase==="play"&&v.turn===i?"・行動中":"")+
-(v.current&&v.current.owner===i?"・場上牌組持有人":"")+'</div>'+
+(((v.phase==="play"&&v.turn===i)||(v.current&&v.current.owner===i))?
+'<span class="score-status">'+(v.phase==="play"&&v.turn===i?"・行動中":"")+
+(v.current&&v.current.owner===i?"・場上牌組持有人":"")+'</span>':"")+'</div>'+
 '<div class="score-meta">'+meta+'</div></div>'+
 '<div class="score-side"><button type="button" class="info-btn" onclick="uiCardInfo(\'player\','+i+
 ')" aria-label="查看 '+esc(s.name)+' 的卡牌與板塊效果" title="點看卡牌／板塊效果">'+side+
