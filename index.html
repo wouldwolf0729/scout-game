@@ -718,6 +718,14 @@ font-size:.84rem;line-height:1.28;min-height:44px}
 table.scores{font-size:.8rem}
 table.scores th,table.scores td{padding:6px 2px}
 }
+
+/* 重疊檢查修正：手機五人薄列分數藥丸改佔整寬，不溢出到隔壁玩家格 */
+@media(max-width:640px) and (orientation:portrait){
+ .score-row{grid-template-areas:"avatar name" "line line" "meta meta" "side side"}
+ .score-line{flex-wrap:wrap}
+ .score-pill{padding:0 5px;font-size:.72rem;gap:2px}
+ .score-line .ticket-ico{width:16px}
+}
 </style>
 </head>
 <body>
@@ -2145,5 +2153,59 @@ html[data-theme="dark"] .full-rules-bottom summary{background:#000;color:#fff}
 <p>沒有搜查並展演；每輪每人先拿 3 枚搜查板塊，搜查須付 1 枚到中央，沒板塊不能搜查，持有人不得板塊；剩餘板塊每枚 +1 分（依板塊計分推論，為網頁版假設）。結束條件：展演後無手牌，或對手不能展演也不能搜查。</p>
 <p><b>連線與機器人：</b>房主分享房間碼或邀請連結，朋友不用帳號加入。機器人難度簡單／中等／困難／專家、速度慢／中／快全房共用，房主在準備室設定、快速單人在首頁選；全真人對局不顯示。切到背景不會被判定斷線；房主斷線由最早加入的在線真人接手，一般玩家斷線由機器人託管、同名重加入可接回座位。</p>
 </details>
+<!-- scroll-preserve-v1: 玩家列/手牌列等捲動位置在重繪後保留，不跳回原位 -->
+<script>
+(function(){
+  if(window.__scrollPreserveV1)return;window.__scrollPreserveV1=1;
+  var store={};
+  function keyOf(el){
+    var base=(el.id?('#'+el.id):'')+'|'+(typeof el.className==='string'?el.className:'');
+    if(!el.id&&!el.className)return null;
+    var all=document.querySelectorAll(el.tagName.toLowerCase()+(el.id?'#'+CSS.escape(el.id):''));
+    var idx=0;for(var i=0;i<all.length;i++){if(all[i]===el){idx=i;break;}}
+    // 同 class 多個元素時用出現順序區分
+    if(!el.id&&el.className){
+      var same=document.getElementsByClassName(el.className.split(' ')[0]);
+      var n=0;for(var j=0;j<same.length;j++){if(same[j]===el){n=j;break;}}
+      return base+'|'+n;
+    }
+    return base+'|'+idx;
+  }
+  function excluded(el){
+    var s=((el.id||'')+' '+(typeof el.className==='string'?el.className:'')).toLowerCase();
+    return /chat|log|message|note|textarea/.test(s)||el.tagName==='TEXTAREA'||el.tagName==='INPUT';
+  }
+  document.addEventListener('scroll',function(e){
+    var el=e.target;
+    if(!el||el===document||el===window||!el.tagName||excluded(el))return;
+    if(el.scrollLeft||el.scrollTop){
+      var k=keyOf(el);if(k)store[k]={l:el.scrollLeft,t:el.scrollTop};
+    }
+  },true);
+  function restore(){
+    if(!Object.keys(store).length)return;
+    var els=document.querySelectorAll('body *');
+    for(var i=0;i<els.length;i++){
+      var el=els[i];
+      if(excluded(el))continue;
+      if(el.scrollWidth<=el.clientWidth&&el.scrollHeight<=el.clientHeight)continue;
+      var k=keyOf(el);if(!k||!store[k])continue;
+      if(Math.abs(el.scrollLeft-store[k].l)>1)el.scrollLeft=store[k].l;
+      if(Math.abs(el.scrollTop-store[k].t)>1)el.scrollTop=store[k].t;
+    }
+  }
+  var pending=false;
+  function schedule(){
+    if(pending)return;pending=true;
+    requestAnimationFrame(function(){pending=false;restore();});
+  }
+  function start(){
+    if(!document.body)return;
+    new MutationObserver(schedule).observe(document.body,{childList:true,subtree:true});
+  }
+  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start);
+  else start();
+})();
+</script>
 </body>
 </html>
