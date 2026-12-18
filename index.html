@@ -2113,5 +2113,37 @@ if(C.isHost&&H)hostVisibleSync();
 else if(C.reconnecting)attemptReconnect();});
 render();
 </script>
+<style>
+.full-rules-bottom{box-sizing:border-box;width:100%;max-width:100%;clear:both;margin:16px auto 24px;padding:0 14px 14px;background:#fff;color:#111;border:2px solid #111;border-radius:12px;overflow-wrap:anywhere;word-break:break-word}
+.full-rules-bottom summary{cursor:pointer;font-weight:700;font-size:1.05rem;padding:14px 2px;color:#111;background:#fff}
+.full-rules-bottom h3{margin:14px 0 6px;color:inherit}
+.full-rules-bottom p,.full-rules-bottom li{line-height:1.7;color:inherit}
+.full-rules-bottom ul{margin:6px 0;padding-left:1.4em}
+.full-rules-bottom table{display:block;max-width:100%;overflow-x:auto;border-collapse:collapse;margin:8px 0}
+.full-rules-bottom th,.full-rules-bottom td{border:1px solid currentColor;padding:6px 8px;text-align:left;vertical-align:top}
+html[data-theme="dark"] .full-rules-bottom{background:#000;color:#fff;border-color:#fff}
+html[data-theme="dark"] .full-rules-bottom summary{background:#000;color:#fff}
+@media(max-width:640px){.full-rules-bottom{margin:12px auto 18px;padding:0 10px 12px;border-radius:8px}}
+</style>
+<details class="full-rules-bottom"><summary>完整規則（點開／收合）</summary>
+<h3>SCOUT（2～5 人）</h3>
+<h3>牌組與設置</h3><ul>
+<li>45 張牌，1～10 任兩數組合各一張，每張上下兩個數字（大數字是目前數值，小數字是另一端）。</li>
+<li>3 人移除含 10 的 9 張、每人 12 張；4 人移除 9/10 那張、每人 11 張；5 人全用、每人 9 張；2 人移除 9/10 那張、每人 11 張，剩 22 張第二輪用。</li>
+<li>每人 1 個「搜查並展演」板塊（2 人不用），每輪只能用一次。</li></ul>
+<h3>手牌順序</h3>
+<p>不能理牌、調換或單張翻轉。每輪開始看完手牌，可整手翻轉一次（改用另一端數字），之後固定；確認後牌面直接顯現該模樣。</p>
+<h3>回合三選一</h3><ul>
+<li><b>A 展演：</b>打出手牌中相連的一段（單張任意；多張須同號或連號，升降皆可）。場上有牌組時須更強：先比張數（多者強），同張數同號勝連號，同類型比最小數字（大者勝）。成功時收下原牌組（每張 +1 分），你的牌組成為場上牌組。</li>
+<li><b>B 搜查：</b>從場上牌組任一端拿 1 張，可翻轉後插入手牌任意位置；牌組持有人得 1 枚搜查板塊（+1 分）。</li>
+<li><b>C 搜查並展演：</b>每輪一次，先搜查再立刻展演（須強於搜查後剩下的牌組；拿光則任意展演）。</li></ul>
+<h3>一輪結束與計分</h3><ul>
+<li>有人展演後手牌出完；或展演後其餘所有人依序都只搜查、無人展演，一輪結束。</li>
+<li>收下的牌每張 +1、搜查板塊每枚 +1、手牌每張 −1；但「其餘人都只搜查」結束時，場上牌組持有人免扣手牌分。場上牌組本身不計分。</li>
+<li>總輪數＝玩家人數，每輪起始玩家往左移一位，重新洗牌發牌。總分最高獲勝，平手共享。</li></ul>
+<h3>2 人特殊規則</h3>
+<p>沒有搜查並展演；每輪每人先拿 3 枚搜查板塊，搜查須付 1 枚到中央，沒板塊不能搜查，持有人不得板塊；剩餘板塊每枚 +1 分（依板塊計分推論，為網頁版假設）。結束條件：展演後無手牌，或對手不能展演也不能搜查。</p>
+<p><b>連線與機器人：</b>房主分享房間碼或邀請連結，朋友不用帳號加入。機器人難度簡單／中等／困難／專家、速度慢／中／快全房共用，房主在準備室設定、快速單人在首頁選；全真人對局不顯示。切到背景不會被判定斷線；房主斷線由最早加入的在線真人接手，一般玩家斷線由機器人託管、同名重加入可接回座位。</p>
+</details>
 </body>
 </html>
