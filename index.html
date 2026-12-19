@@ -719,12 +719,56 @@ table.scores{font-size:.8rem}
 table.scores th,table.scores td{padding:6px 2px}
 }
 
-/* 重疊檢查修正：手機五人薄列分數藥丸改佔整寬，不溢出到隔壁玩家格 */
+/* 手機直式玩家欄防溢出：五人改兩排（上排3人、下排2人），每格寬度足夠放
+   頭像＋分數藥丸＋手牌列；所有欄位 minmax(0,1fr)/min-width:0 可收縮，
+   名字與數字橫排換行、不截斷，overflow:hidden 只作最後防線不壓隔壁格。
+   電腦版與橫式不套用此段。 */
 @media(max-width:640px) and (orientation:portrait){
- .score-row{grid-template-areas:"avatar name" "line line" "meta meta" "side side"}
- .score-line{flex-wrap:wrap}
- .score-pill{padding:0 5px;font-size:.72rem;gap:2px}
- .score-line .ticket-ico{width:16px}
+ .score-rail{width:100%;max-width:100%;box-sizing:border-box;
+  grid-auto-columns:minmax(0,1fr)}
+ .score-row{box-sizing:border-box;min-width:0;max-width:100%;overflow:hidden;
+  grid-template-columns:20px minmax(0,1fr);
+  grid-template-areas:"avatar name" "line line" "meta meta" "side side"}
+ .score-avatar{box-sizing:border-box}
+ .score-name{min-width:0;overflow-wrap:break-word}
+ .score-line{display:flex;flex-wrap:wrap;align-items:center;min-width:0;max-width:100%}
+ .score-pill{box-sizing:border-box;max-width:100%;min-width:0;flex:0 1 auto;
+  padding:1px 6px;font-size:.74rem;gap:2px;white-space:nowrap}
+ .score-line .ticket-ico{width:16px;height:12px;flex:0 0 auto}
+ .score-meta{min-width:0;overflow-wrap:break-word}
+ .score-side{min-width:0;max-width:100%}
+ .score-side .info-btn{display:flex;flex-wrap:wrap;align-items:center;
+  min-width:0;max-width:100%}
+ .carriage{min-width:0;white-space:nowrap}
+ .hand-backs{min-width:0;flex:0 1 auto}
+ .mini-back{margin-left:-7px}
+ .mini-back:first-child{margin-left:0}
+ .hand-backs .hb-count{white-space:nowrap}
+ /* 五人：6欄格線，上排每人佔2欄、下排每人佔3欄（3+2，兩排都滿寬） */
+ .score-rail.n5{grid-auto-flow:row;grid-template-columns:repeat(6,minmax(0,1fr));
+  grid-auto-columns:auto}
+ .score-rail.n5 .score-row{grid-column:span 2;
+  grid-template-columns:24px minmax(0,1fr);padding:5px 7px;row-gap:2px}
+ .score-rail.n5 .score-row:nth-child(4),
+ .score-rail.n5 .score-row:nth-child(5){grid-column:span 3}
+ .score-rail.n5 .score-avatar{width:24px;height:24px;font-size:.82rem}
+ .score-rail.n5 .score-name{font-size:.78rem;line-height:1.3}
+ .score-rail.n5 .score-pill{font-size:.84rem;padding:1px 8px;gap:3px}
+ .score-rail.n5 .score-line .ticket-ico{width:18px;height:13px}
+ .score-rail.n5 .score-meta{font-size:.68rem;line-height:1.35}
+ .score-rail.n5 .carriage{font-size:.62rem}
+ .score-rail.n5 .carriage svg{width:20px;height:14px}
+ .score-rail.n5 .hand-backs .hb-count{font-size:.62rem;padding:0 5px}
+}
+/* 更窄的手機（≤380px）：再縮一級，數字仍完整顯示不截斷 */
+@media(max-width:380px) and (orientation:portrait){
+ .score-rail.n5 .score-row{grid-template-columns:20px minmax(0,1fr);padding:4px 5px}
+ .score-rail.n5 .score-avatar{width:20px;height:20px;font-size:.7rem}
+ .score-rail.n5 .score-name{font-size:.7rem}
+ .score-rail.n5 .score-pill{font-size:.72rem;padding:0 5px;gap:2px}
+ .score-rail.n5 .score-line .ticket-ico{width:14px;height:11px}
+ .score-rail.n5 .score-meta{font-size:.6rem}
+ .score-rail.n5 .carriage svg{width:16px;height:12px}
 }
 </style>
 </head>
@@ -2054,7 +2098,7 @@ if(v.lastAction)h+='<div class="last-action" role="status"><span class="last-act
 esc(v.lastAction)+'</span></div>';
 if(C.error)h+='<div class="err" style="margin-top:0">'+esc(C.error)+'</div>';
 h+='<div class="table-main">'+
-'<aside class="score-rail" aria-label="玩家分數">'+
+'<aside class="score-rail n'+v.seats.length+'" aria-label="玩家分數">'+
 v.seats.map(function(s,i){return scoreRowHTML(v,s,i);}).join("")+'</aside>'+
 '<section class="stage">'+
 (v.event?'<div class="toast pop'+(v.eventKind==="win"?" win":"")+'">'+esc(v.event)+'</div>':"")+
